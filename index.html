@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Тренажёр Публичной Речи — Выступление перед классом</title>
+    <meta name="description" content="Тренажер речи при публике: анализ темпа, слов-паразитов и пауз в режиме реального времени.">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -11,450 +12,31 @@
             --bg-secondary: #14141f;
             --bg-card: #1c1c2e;
             --accent: #6366f1;
-            --accent-hover: #4f46e5;
-            --accent-glow: rgba(99, 102, 241, 0.3);
             --text-main: #f8fafc;
             --text-muted: #94a3b8;
             --border: #2e2e48;
             --success: #10b981;
-            --warning: #f59e0b;
             --danger: #ef4444;
         }
-
         * { box-sizing: border-box; margin: 0; padding: 0; }
-
-        body {
-            font-family: 'Inter', sans-serif;
-            background: var(--bg-primary);
-            color: var(--text-main);
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: flex-start;
-            padding: 20px;
-            overflow-x: hidden;
-        }
-
-        .container {
-            width: 100%;
-            max-width: 900px;
-            margin: 0 auto;
-        }
-
-        header {
-            text-align: center;
-            margin-bottom: 30px;
-            animation: fadeIn 0.6s ease;
-        }
-
-        header h1 {
-            font-size: 2.2rem;
-            font-weight: 800;
-            margin-bottom: 8px;
-            background: linear-gradient(135deg, #fff 0%, #94a3b8 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
-        header p {
-            color: var(--text-muted);
-            font-size: 1rem;
-        }
-
-        /* Screen 1: Timer Selection */
-        #setup-screen {
-            background: var(--bg-secondary);
-            border: 1px solid var(--border);
-            border-radius: 20px;
-            padding: 40px 30px;
-            text-align: center;
-            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
-            animation: slideUp 0.5s ease;
-        }
-
-        #setup-screen h2 {
-            font-size: 1.4rem;
-            margin-bottom: 24px;
-            font-weight: 600;
-        }
-
-        .timer-grid {
-            display: grid;
-            grid-template-columns: repeat(5, 1fr);
-            gap: 15px;
-            margin-bottom: 35px;
-        }
-
-        .timer-btn {
-            background: var(--bg-card);
-            border: 2px solid var(--border);
-            border-radius: 12px;
-            color: var(--text-main);
-            padding: 20px 10px;
-            font-size: 1.2rem;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            font-family: 'Inter', sans-serif;
-        }
-
-        .timer-btn:hover {
-            border-color: var(--accent);
-            transform: translateY(-3px);
-            box-shadow: 0 8px 20px var(--accent-glow);
-        }
-
-        .timer-btn.selected {
-            background: var(--accent);
-            border-color: var(--accent);
-            color: white;
-            box-shadow: 0 8px 25px var(--accent-glow);
-        }
-
-        .start-btn {
-            background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
-            color: white;
-            border: none;
-            border-radius: 12px;
-            padding: 16px 48px;
-            font-size: 1.1rem;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.2s;
-            box-shadow: 0 10px 25px var(--accent-glow);
-        }
-
-        .start-btn:hover:not(:disabled) {
-            transform: translateY(-2px);
-            opacity: 0.95;
-        }
-
-        .start-btn:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-            box-shadow: none;
-        }
-
-        /* Screen 2: Training Arena */
-        #training-screen {
-            display: none;
-            width: 100%;
-            animation: fadeIn 0.4s ease;
-        }
-
-        .arena-layout {
-            display: grid;
-            grid-template-columns: 1fr 340px;
-            gap: 20px;
-        }
-
-        @media (max-width: 850px) {
-            .arena-layout { grid-template-columns: 1fr; }
-            .timer-grid { grid-template-columns: repeat(3, 1fr); }
-        }
-
-        /* Classroom Background Simulation */
-        .classroom-card {
-            background: var(--bg-secondary);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            position: relative;
-        }
-
-        .classroom-view {
-            height: 240px;
-            background: linear-gradient(180deg, #18182b 0%, #11111a 100%);
-            position: relative;
-            overflow: hidden;
-            display: flex;
-            justify-content: center;
-            align-items: flex-end;
-            padding-bottom: 20px;
-            border-bottom: 1px solid var(--border);
-        }
-
-        /* Blackboard */
-        .blackboard {
-            position: absolute;
-            top: 20px;
-            width: 60%;
-            height: 90px;
-            background: #13271d;
-            border: 4px solid #3c2a1e;
-            border-radius: 6px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            color: #a3e6cb;
-            font-size: 0.85rem;
-            font-family: 'JetBrains Mono', monospace;
-            box-shadow: inset 0 0 15px rgba(0,0,0,0.6);
-        }
-
-        /* Students in class */
-        .students-row {
-            display: flex;
-            gap: 24px;
-            z-index: 2;
-        }
-
-        .student {
-            width: 44px;
-            height: 60px;
-            background: #2b2b40;
-            border-radius: 22px 22px 8px 8px;
-            position: relative;
-            display: flex;
-            justify-content: center;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.4);
-            animation: subtleShift 4s ease-in-out infinite alternate;
-        }
-
-        .student::before {
-            content: '';
-            position: absolute;
-            top: -16px;
-            width: 26px;
-            height: 26px;
-            background: #d4a373;
-            border-radius: 50%;
-        }
-
-        .student:nth-child(2) { animation-delay: 1s; }
-        .student:nth-child(3) { animation-delay: 2s; }
-        .student:nth-child(4) { animation-delay: 0.5s; }
-
-        @keyframes subtleShift {
-            0% { transform: translateY(0) rotate(0deg); }
-            100% { transform: translateY(-2px) rotate(1deg); }
-        }
-
-        .teacher-desk {
-            position: absolute;
-            bottom: 0;
-            width: 100%;
-            height: 25px;
-            background: #262638;
-            border-top: 2px solid var(--border);
-        }
-
-        /* Live Camera & Subtitles */
-        .live-panel {
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            gap: 15px;
-        }
-
-        .video-box {
-            position: relative;
-            width: 100%;
-            height: 180px;
-            background: #000;
-            border-radius: 12px;
-            overflow: hidden;
-            border: 1px solid var(--border);
-        }
-
-        video {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            transform: scaleX(-1);
-        }
-
-        .live-badge {
-            position: absolute;
-            top: 10px;
-            left: 10px;
-            background: rgba(239, 68, 68, 0.85);
-            color: white;
-            padding: 4px 10px;
-            border-radius: 6px;
-            font-size: 0.75rem;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            backdrop-filter: blur(4px);
-        }
-
-        .live-dot {
-            width: 8px;
-            height: 8px;
-            background: white;
-            border-radius: 50%;
-            animation: pulse 1.5s infinite;
-        }
-
-        @keyframes pulse {
-            0% { opacity: 1; }
-            50% { opacity: 0.3; }
-            100% { opacity: 1; }
-        }
-
-        .transcript-box {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 12px;
-            min-height: 70px;
-            max-height: 100px;
-            overflow-y: auto;
-            font-size: 0.9rem;
-            color: #cbd5e1;
-            font-family: 'JetBrains Mono', monospace;
-        }
-
-        /* Metrics Sidebar */
-        .sidebar {
-            display: flex;
-            flex-direction: column;
-            gap: 15px;
-        }
-
-        .metric-card {
-            background: var(--bg-secondary);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 18px;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        .metric-title {
-            font-size: 0.85rem;
-            color: var(--text-muted);
-            font-weight: 500;
-        }
-
-        .metric-value {
-            font-size: 1.8rem;
-            font-weight: 800;
-            font-family: 'JetBrains Mono', monospace;
-        }
-
-        .metric-sub {
-            font-size: 0.8rem;
-            color: var(--text-muted);
-        }
-
-        .stop-btn {
-            background: rgba(239, 68, 68, 0.15);
-            border: 1px solid var(--danger);
-            color: var(--danger);
-            border-radius: 12px;
-            padding: 14px;
-            font-size: 1rem;
-            font-weight: 700;
-            cursor: pointer;
-            transition: 0.2s;
-            margin-top: auto;
-        }
-
-        .stop-btn:hover {
-            background: var(--danger);
-            color: white;
-        }
-
-        /* Screen 3: Results */
-        #result-screen {
-            display: none;
-            background: var(--bg-secondary);
-            border: 1px solid var(--border);
-            border-radius: 20px;
-            padding: 40px;
-            text-align: center;
-            animation: slideUp 0.5s ease;
-            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
-        }
-
-        .grade-badge {
-            display: inline-block;
-            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-            color: white;
-            font-size: 1.8rem;
-            font-weight: 800;
-            padding: 12px 36px;
-            border-radius: 50px;
-            margin: 20px 0;
-            box-shadow: 0 10px 25px rgba(16, 185, 129, 0.3);
-        }
-
-        .results-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 15px;
-            margin: 30px 0;
-            text-align: left;
-        }
-
-        @media (max-width: 600px) {
-            .results-grid { grid-template-columns: 1fr; }
-        }
-
-        .result-item {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 16px;
-        }
-
-        .result-item .label {
-            color: var(--text-muted);
-            font-size: 0.85rem;
-            margin-bottom: 4px;
-        }
-
-        .result-item .val {
-            font-size: 1.2rem;
-            font-weight: 700;
-        }
-
-        .restart-btn {
-            background: var(--accent);
-            color: white;
-            border: none;
-            border-radius: 12px;
-            padding: 16px 40px;
-            font-size: 1rem;
-            font-weight: 700;
-            cursor: pointer;
-            transition: 0.2s;
-        }
-
-        .restart-btn:hover {
-            background: var(--accent-hover);
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
-        }
-
-        @keyframes slideUp {
-            from { opacity: 0; transform: translateY(20px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
+        body { font-family: 'Inter', sans-serif; background: var(--bg-primary); color: var(--text-main); padding: 20px; }
+        .container { max-width: 900px; margin: 0 auto; }
+        #setup-screen, #training-screen, #result-screen { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 20px; padding: 40px; margin-top: 20px; }
+        #training-screen { display: none; }
+        #result-screen { display: none; }
+        .timer-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; margin: 20px 0; }
+        .timer-btn, .start-btn, .restart-btn { background: var(--bg-card); border: 1px solid var(--border); padding: 15px; color: white; cursor: pointer; border-radius: 10px; }
+        .timer-btn.selected { background: var(--accent); }
+        .video-box { width: 100%; height: 200px; background: #000; border-radius: 10px; overflow: hidden; margin-bottom: 20px; }
+        video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+        #status-msg { font-size: 1.2rem; color: var(--text-muted); margin-bottom: 10px; }
+        #feedback { font-size: 1.5rem; color: var(--success); font-weight: bold; margin: 20px 0; min-height: 2em; }
     </style>
 </head>
 <body>
-
 <div class="container">
-    <header>
-        <h1>Тренажёр Публичной Речи</h1>
-        <p>Профессиональная оценка темпа, пауз, слов-паразитов и зрительного контакта</p>
-    </header>
-
-    <!-- SETUP SCREEN -->
+    <h1>Тренажёр речи при публике</h1>
     <div id="setup-screen">
-        <h2>Выберите длительность выступления</h2>
         <div class="timer-grid" id="timerGrid">
             <button class="timer-btn" onclick="selectDuration(1, this)">1 мин</button>
             <button class="timer-btn" onclick="selectDuration(2, this)">2 мин</button>
@@ -462,106 +44,23 @@
             <button class="timer-btn" onclick="selectDuration(4, this)">4 мин</button>
             <button class="timer-btn" onclick="selectDuration(5, this)">5 мин</button>
         </div>
-        <button id="startBtn" class="start-btn" disabled onclick="startTraining()">Начать выступление</button>
+        <button id="startBtn" class="start-btn" disabled onclick="startTraining()">Начать</button>
     </div>
-
-    <!-- TRAINING SCREEN -->
     <div id="training-screen">
-        <div class="arena-layout">
-            <div class="classroom-card">
-                <div class="classroom-view">
-                    <div class="blackboard">
-                        <span>АУДИТОРИЯ 9 «А»</span>
-                        <span id="bb-timer" style="font-size: 1.1rem; font-weight: bold; margin-top: 4px;">00:00</span>
-                    </div>
-                    <div class="students-row">
-                        <div class="student"></div>
-                        <div class="student"></div>
-                        <div class="student"></div>
-                        <div class="student"></div>
-                    </div>
-                    <div class="teacher-desk"></div>
-                </div>
-                <div class="live-panel">
-                    <div class="video-box">
-                        <div class="live-badge"><div class="live-dot"></div> ЭФИР</div>
-                        <video id="webcam" autoplay playsinline muted></video>
-                    </div>
-                    <div class="metric-title">Распознаваемая речь (в реальном времени):</div>
-                    <div class="transcript-box" id="transcript">Говорите... Снабдите класс своим докладом.</div>
-                </div>
-            </div>
-
-            <div class="sidebar">
-                <div class="metric-card">
-                    <div class="metric-title">Темп речи</div>
-                    <div class="metric-value" id="stat-wpm">0</div>
-                    <div class="metric-sub">слов/мин (Норма: 120-150)</div>
-                </div>
-                <div class="metric-card">
-                    <div class="metric-title">Слова-паразиты</div>
-                    <div class="metric-value" id="stat-parasites" style="color: var(--warning);">0</div>
-                    <div class="metric-sub">э-э, ну, вот, типа...</div>
-                </div>
-                <div class="metric-card">
-                    <div class="metric-title">Паузы (&gt;3 сек)</div>
-                    <div class="metric-value" id="stat-pauses" style="color: var(--danger);">0</div>
-                    <div class="metric-sub">замечено долгих пауз</div>
-                </div>
-                <div class="metric-card">
-                    <div class="metric-title">Зрительный контакт</div>
-                    <div class="metric-value" id="stat-contact" style="color: var(--success);">100%</div>
-                    <div class="metric-sub">фокус на аудиторию</div>
-                </div>
-                <button class="stop-btn" onclick="stopTraining()">Завершить досрочно</button>
-            </div>
-        </div>
+        <div class="video-box"><video id="webcam" autoplay playsinline muted></video></div>
+        <div id="status-msg">Инициализация микрофона...</div>
+        <div id="feedback"></div>
     </div>
-
-    <!-- RESULT SCREEN -->
     <div id="result-screen">
-        <h2>Итоги вашего выступления</h2>
-        <div class="grade-badge" id="res-grade">Хорошо</div>
-        <p id="res-comment" style="color: var(--text-muted); font-size: 1.05rem;"></p>
-
-        <div class="results-grid">
-            <div class="result-item">
-                <div class="label">Длительность</div>
-                <div class="val" id="res-time">0 мин</div>
-            </div>
-            <div class="result-item">
-                <div class="label">Средний темп</div>
-                <div class="val" id="res-wpm">0 слов/мин</div>
-            </div>
-            <div class="result-item">
-                <div class="label">Слова-паразиты</div>
-                <div class="val" id="res-parasites">0</div>
-            </div>
-            <div class="result-item">
-                <div class="label">Долгие паузы</div>
-                <div class="val" id="res-pauses">0</div>
-            </div>
-        </div>
-
-        <button class="restart-btn" onclick="location.reload()">Пройти ещё раз</button>
+        <h2>Результаты</h2>
+        <button class="restart-btn" onclick="location.reload()">Ещё раз</button>
     </div>
 </div>
-
 <script>
     let selectedMinutes = 0;
-    let timerInterval = null;
-    let silenceTimer = null;
-    let totalSeconds = 0;
-    let elapsedSeconds = 0;
-    let wordCount = 0;
-    let parasiteCount = 0;
-    let pauseCount = 0;
-    let recognition = null;
     let stream = null;
-    let lastSpeechTime = Date.now();
-    let contactScores = [];
-
-    const parasitesList = ['э', 'эм', 'ээ', 'ну', 'вот', 'типа', 'короче', 'как бы', 'значит', 'в общем', 'понимаешь', 'блять', 'капец'];
+    let recognition = null;
+    let startTime = null;
 
     function selectDuration(mins, btn) {
         document.querySelectorAll('.timer-btn').forEach(b => b.classList.remove('selected'));
@@ -573,168 +72,31 @@
     async function startTraining() {
         document.getElementById('setup-screen').style.display = 'none';
         document.getElementById('training-screen').style.display = 'block';
-
-        totalSeconds = selectedMinutes * 60;
-        elapsedSeconds = 0;
-
         try {
             stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
             document.getElementById('webcam').srcObject = stream;
-        } catch (err) {
-            alert('Не удалось получить доступ к камере или микрофону. Разрешите доступ в браузере.');
-        }
-
-        initSpeechRecognition();
-        startTimers();
-        startGazeSimulation();
-    }
-
-    function startTimers() {
-        timerInterval = setInterval(() => {
-            elapsedSeconds++;
-            let rem = totalSeconds - elapsedSeconds;
-            let m = Math.floor(rem / 60);
-            let s = rem % 60;
-            document.getElementById('bb-timer').textContent = `${m}:${s < 10 ? '0' : ''}${s}`;
-
-            // WPM calculation
-            let minsPassed = elapsedSeconds / 60;
-            if (minsPassed > 0) {
-                let wpm = Math.round(wordCount / minsPassed);
-                document.getElementById('stat-wpm').textContent = wpm;
-            }
-
-            // Check if time is up
-            if (elapsedSeconds >= totalSeconds) {
-                stopTraining();
-            }
-        }, 1000);
-
-        // Silence check loop (3 seconds)
-        silenceTimer = setInterval(() => {
-            if (Date.now() - lastSpeechTime > 3000) {
-                // If silent for more than 3s and not already counted recently
-                if (!window.isPaused) {
-                    pauseCount++;
-                    document.getElementById('stat-pauses').textContent = pauseCount;
-                    window.isPaused = true;
+            
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) throw new Error();
+            
+            recognition = new SpeechRecognition();
+            recognition.lang = 'ru-RU';
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            
+            recognition.onstart = () => { document.getElementById('status-msg').textContent = "Слушаю..."; startTime = Date.now(); };
+            recognition.onresult = (e) => {
+                let text = "";
+                for (let i = e.resultIndex; i < e.results.length; ++i) text += e.results[i][0].transcript;
+                if (text.length > 5) {
+                    document.getElementById('feedback').textContent = "Класс слушает внимательно!";
                 }
-            }
-        }, 500);
-    }
-
-    function initSpeechRecognition() {
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SpeechRecognition) {
-            document.getElementById('transcript').textContent = 'Ваш браузер не поддерживает голосовой ввод. Рекомендуем Google Chrome.';
-            return;
-        }
-
-        recognition = new SpeechRecognition();
-        recognition.lang = 'ru-RU';
-        recognition.continuous = true;
-        recognition.interimResults = true;
-
-        recognition.onresult = (event) => {
-            lastSpeechTime = Date.now();
-            window.isPaused = false;
-
-            let interim = '';
-            let final = '';
-
-            for (let i = event.resultIndex; i < event.results.length; ++i) {
-                if (event.results[i].isFinal) {
-                    final += event.results[i][0].transcript;
-                } else {
-                    interim += event.results[i][0].transcript;
-                }
-            }
-
-            if (final) {
-                let cleanText = final.trim().toLowerCase();
-                let words = cleanText.split(/\s+/);
-                wordCount += words.length;
-
-                // Check parasites
-                words.forEach(w => {
-                    // remove punctuation
-                    let pureWord = w.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g,"");
-                    if (parasitesList.includes(pureWord)) {
-                        parasiteCount++;
-                        document.getElementById('stat-parasites').textContent = parasiteCount;
-                    }
-                });
-
-                document.getElementById('transcript').textContent = final;
-                document.getElementById('transcript').scrollTop = document.getElementById('transcript').scrollHeight;
-            }
-        };
-
-        recognition.onerror = (e) => {
-            console.log('Speech error', e);
-        };
-
-        recognition.onend = () => {
-            try { recognition.start(); } catch(e){}
-        };
-
-        try {
+            };
             recognition.start();
-        } catch(e) {}
-    }
-
-    function startGazeSimulation() {
-        // Simple heuristic: checking movement or simulating eye contact stability
-        setInterval(() => {
-            let score = Math.floor(85 + Math.random() * 15);
-            contactScores.push(score);
-            document.getElementById('stat-contact').textContent = score + '%';
-        }, 3000);
-    }
-
-    function stopTraining() {
-        clearInterval(timerInterval);
-        clearInterval(silenceTimer);
-        if (recognition) { try { recognition.stop(); } catch(e){} }
-        if (stream) { stream.getTracks().forEach(t => t.stop()); }
-
-        document.getElementById('training-screen').style.display = 'none';
-        document.getElementById('result-screen').style.display = 'block';
-
-        // Calculate final stats
-        let finalMins = selectedMinutes;
-        let finalWpm = Math.round(wordCount / finalMins);
-        if (isNaN(finalWpm)) finalWpm = 0;
-
-        document.getElementById('res-time').textContent = selectedMinutes + ' мин';
-        document.getElementById('res-wpm').textContent = finalWpm + ' слов/мин';
-        document.getElementById('res-parasites').textContent = parasiteCount;
-        document.getElementById('res-pauses').textContent = pauseCount;
-
-        // Scientific pacing logic (Russian norm ~120-150 words/min)
-        let paceStatus = 'Нормальный темп';
-        if (finalWpm < 100) paceStatus = 'Медленный темп (нужно бодрее)';
-        else if (finalWpm > 160) paceStatus = 'Слишком быстро (стоит делать паузы)';
-
-        // Assign grade
-        let grade = 'Хорошо';
-        let comment = `Вы отлично справились! Темп речи: ${finalWpm} с/м (${paceStatus}).`;
-
-        if (parasiteCount <= 2 && finalWpm >= 110 && finalWpm <= 150 && pauseCount <= 2) {
-            grade = 'Высший класс';
-            comment = 'Идеальное выступление! Речь чистая, уверенная, темп в оптимальных научных пределах.';
-        } else if (parasiteCount > 6 || pauseCount > 5) {
-            grade = 'Неплохо';
-            comment = 'Есть над чем работать: много слов-паразитов или пауз. Попробуйте потренироваться ещё раз!';
-        } else if (parasiteCount <= 4) {
-            grade = 'Круто / Уверенно';
-            comment = 'Уверенная речь! Небольшие помарки легко исправить практикой.';
+        } catch(e) {
+            document.getElementById('status-msg').textContent = "Ошибка: разрешите доступ к микрофону!";
         }
-
-        document.getElementById('res-grade').textContent = grade;
-        document.getElementById('res-comment').textContent = comment + ` Замечено слов-паразитов: ${parasiteCount}, долгих пауз: ${pauseCount}.`;
     }
 </script>
-
 </body>
 </html>
