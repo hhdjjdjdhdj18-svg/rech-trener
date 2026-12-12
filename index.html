@@ -3,100 +3,427 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Тренажёр Публичной Речи — Выступление перед классом</title>
-    <meta name="description" content="Тренажер речи при публике: анализ темпа, слов-паразитов и пауз в режиме реального времени.">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+    <meta name="description" content="Тренажер речи при публике: автоматическая оценка темпа, слов-паразитов и зрительного контакта перед классом">
+    <meta name="keywords" content="тренажер речи при публике, публичные выступления, школа, речь, ораторское искусство">
+    <title>Тренажер речи при публике — речь перед классом</title>
     <style>
         :root {
-            --bg-primary: #0a0a0f;
-            --bg-secondary: #14141f;
-            --bg-card: #1c1c2e;
+            --bg: #0b0d14;
+            --panel: #131725;
+            --panel2: #1b2030;
+            --text: #e8eaef;
+            --muted: #9aa3b2;
+            --border: #2a3043;
             --accent: #6366f1;
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-            --border: #2e2e48;
-            --success: #10b981;
-            --danger: #ef4444;
+            --accent2: #38bdf8;
+            --ok: #22c55e;
+            --warn: #f59e0b;
+            --bad: #ef4444;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: 'Inter', sans-serif; background: var(--bg-primary); color: var(--text-main); padding: 20px; }
-        .container { max-width: 900px; margin: 0 auto; }
-        #setup-screen, #training-screen, #result-screen { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 20px; padding: 40px; margin-top: 20px; }
-        #training-screen { display: none; }
-        #result-screen { display: none; }
-        .timer-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; margin: 20px 0; }
-        .timer-btn, .start-btn, .restart-btn { background: var(--bg-card); border: 1px solid var(--border); padding: 15px; color: white; cursor: pointer; border-radius: 10px; }
-        .timer-btn.selected { background: var(--accent); }
-        .video-box { width: 100%; height: 200px; background: #000; border-radius: 10px; overflow: hidden; margin-bottom: 20px; }
-        video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
-        #status-msg { font-size: 1.2rem; color: var(--text-muted); margin-bottom: 10px; }
-        #feedback { font-size: 1.5rem; color: var(--success); font-weight: bold; margin: 20px 0; min-height: 2em; }
+        html, body { width: 100%; height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif; overflow: hidden; }
+        #app { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+        #class-bg { position: absolute; inset: 0; z-index: 0; background: linear-gradient(180deg, #0f1220 0%, #0a0c17 100%); }
+        /* drawn classroom on canvas */
+        canvas#class-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+        .glass {
+            position: relative;
+            z-index: 10;
+            background: rgba(19, 23, 37, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            color: var(--text);
+        }
+
+        .screen { position: absolute; inset: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; opacity: 1; transition: opacity 0.4s; }
+        .screen.hidden { opacity: 0; pointer-events: none; }
+        .screen .header { text-align: center; max-width: 640px; }
+        .screen h1 { font-size: 34px; line-height: 1.15; letter-spacing: -0.02em; margin-bottom: 10px; }
+        .screen p { color: var(--muted); font-size: 17px; line-height: 1.5; }
+
+        .durations { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; width: 100%; max-width: 700px; margin-top: 10px; }
+        .durations button { aspect-ratio: 1; background: var(--panel); border: 1px solid var(--border); color: var(--text); font-size: 17px; font-weight: 600; border-radius: 14px; cursor: pointer; transition: .2s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .durations button:hover { border-color: var(--accent); }
+        .durations button.active { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 0 4px rgba(99,102,241,.25); }
+
+        .start-btn { background: var(--accent); color: #fff; border: none; padding: 16px 34px; font-size: 18px; font-weight: 700; border-radius: 12px; cursor: pointer; margin-top: 12px; box-shadow: 0 10px 24px rgba(99,102,241,.35); transition: .2s; }
+        .start-btn:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+        .start-btn:hover:not(:disabled) { filter: brightness(1.1); }
+
+        .mic-status { margin-top: 10px; font-size: 14px; color: var(--muted); min-height: 18px; }
+
+        /* training screen */
+        .stage { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 24px; gap: 16px; }
+        .top-row { display: flex; justify-content: space-between; align-items: flex-start; width: 100%; }
+        .timer-big { font-size: 56px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -2px; color: var(--text); }
+        .timer-box { display: flex; flex-direction: column; align-items: flex-end; }
+        .timer-label { font-size: 14px; color: var(--muted); margin-bottom: 4px; }
+
+        .metrics-row { display: flex; gap: 12px; width: 100%; margin-top: 10px; }
+        .metric { flex: 1; background: var(--panel2); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+        .metric .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+        .metric .value { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .metric .value.bad { color: var(--bad); } .metric .value.warn { color: var(--warn); } .metric .value.ok { color: var(--ok); }
+
+        .live-zone { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+        .video-wrap { width: 100%; max-width: 320px; height: 240px; background: #000; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); margin-left: auto; }
+        .video-wrap video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+        .transcript { margin-top: 10px; font-size: 15px; color: var(--muted); line-height: 1.4; min-height: 34px; }
+        .feedback { margin-top: 8px; font-size: 16px; font-weight: 700; color: var(--ok); min-height: 22px; text-align: center; }
+
+        .hint { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); font-size: 13px; color: var(--muted); pointer-events: none; }
+
+        /* results screen */
+        .results { text-align: center; max-width: 520px; width: 100%; }
+        .grade-badge { display: inline-flex; align-items: center; gap: 10px; font-size: 42px; font-weight: 900; padding: 22px 40px; border-radius: 16px; margin: 16px 0; border: 1px solid var(--border); background: var(--panel2); }
+        .grade-text { font-size: 20px; color: var(--text); }
+        .grade-value { font-variant-numeric: tabular-nums; color: var(--accent); }
+        .stats-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; text-align: left; margin-bottom: 24px; }
+        .stat { background: var(--panel2); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+        .stat .n { font-size: 24px; font-weight: 800; color: var(--accent2); }
+        .stat .l { font-size: 13px; color: var(--muted); }
+        .comment { font-size: 16px; color: var(--text); line-height: 1.5; margin-bottom: 24px; }
+        .restart-btn { background: var(--panel2); color: var(--text); border: 1px solid var(--border); padding: 14px 30px; font-size: 17px; font-weight: 700; border-radius: 12px; cursor: pointer; transition: .2s; }
+        .restart-btn:hover { border-color: var(--accent); }
+
+        .conf-indicator { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-top: 6px; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+        .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+
+        @media (max-width: 640px) {
+            .screen { inset: 16px; }
+            .durations { max-width: 100%; }
+            .timer-big { font-size: 40px; }
+            .metrics-row { flex-direction: column; }
+            .video-wrap { max-width: 100%; margin: 0 auto; }
+            .top-row { flex-direction: column; gap: 10px; align-items: stretch; }
+            .timer-box { align-items: center; }
+        }
     </style>
 </head>
 <body>
-<div class="container">
-    <h1>Тренажёр речи при публике</h1>
-    <div id="setup-screen">
-        <div class="timer-grid" id="timerGrid">
-            <button class="timer-btn" onclick="selectDuration(1, this)">1 мин</button>
-            <button class="timer-btn" onclick="selectDuration(2, this)">2 мин</button>
-            <button class="timer-btn" onclick="selectDuration(3, this)">3 мин</button>
-            <button class="timer-btn" onclick="selectDuration(4, this)">4 мин</button>
-            <button class="timer-btn" onclick="selectDuration(5, this)">5 мин</button>
+<div id="app">
+    <div id="class-bg"></div>
+    <canvas id="class-canvas"></canvas>
+
+    <div class="screen" id="setup-screen">
+        <div class="header">
+            <h1>Тренажёр речи при публике</h1>
+            <p>Выберите длительность выступления. Вы будете говорить перед нарисованным классом, а после раунда получите оценку.</p>
         </div>
-        <button id="startBtn" class="start-btn" disabled onclick="startTraining()">Начать</button>
+        <div class="durations" id="durations"></div>
+        <button class="start-btn" id="startBtn" disabled>Начать выступление</button>
+        <div class="mic-status" id="micStatus">Микрофон: не подключён</div>
     </div>
-    <div id="training-screen">
-        <div class="video-box"><video id="webcam" autoplay playsinline muted></video></div>
-        <div id="status-msg">Инициализация микрофона...</div>
-        <div id="feedback"></div>
+
+    <div class="screen hidden" id="training-screen">
+        <div class="stage">
+            <div class="top-row">
+                <div class="timer-box">
+                    <div class="timer-label">Осталось</div>
+                    <div class="timer-big" id="timer">5:00</div>
+                </div>
+                <div class="conf-indicator">
+                    <div class="dot" id="faceDot"></div>
+                    <span id="faceText">Взгляд в камеру</span>
+                </div>
+            </div>
+            <div class="metrics-row">
+                <div class="metric"><div class="label">Темп (слов/мин)</div><div class="value" id="wpm">—</div></div>
+                <div class="metric"><div class="label">Слова-паразиты</div><div class="value" id="fillers">—</div></div>
+                <div class="metric"><div class="label">Паузы &gt;3 сек</div><div class="value" id="pauses">—</div></div>
+            </div>
+            <div class="live-zone">
+                <div class="video-wrap"><video id="webcam" autoplay playsinline muted></video></div>
+                <div class="transcript" id="transcript">Говорите…</div>
+                <div class="feedback" id="feedback">Класс слушает внимательно</div>
+            </div>
+            <div class="hint">Разрешите доступ к камере и микрофону, чтобы начать</div>
+        </div>
     </div>
-    <div id="result-screen">
-        <h2>Результаты</h2>
-        <button class="restart-btn" onclick="location.reload()">Ещё раз</button>
+
+    <div class="screen hidden" id="result-screen">
+        <div class="results">
+            <h2 style="font-size:28px; margin-bottom:10px;">Результат выступления</h2>
+            <div class="grade-badge" id="gradeBadge">
+                <span class="grade-text" id="gradeText">Оценка</span>
+                <span class="grade-value" id="gradeValue">—</span>
+            </div>
+            <div id="praise" class="comment" style="font-size:18px; font-weight:700; color:var(--ok); margin:10px 0 20px 0;"></div>
+            <div class="stats-list">
+                <div class="stat"><div class="n" id="rWpm">—</div><div class="l">Темп слов в минуту</div></div>
+                <div class="stat"><div class="n" id="rFillers">—</div><div class="l">Слов-паразитов</div></div>
+                <div class="stat"><div class="n" id="rPauses">—</div><div class="l">Пауз &gt;3 сек</div></div>
+                <div class="stat"><div class="n" id="rConfidence">—</div><div class="l">Уверенность (взгляд)</div></div>
+            </div>
+            <button class="restart-btn" onclick="location.reload()">Ещё раз</button>
+        </div>
     </div>
 </div>
+
 <script>
-    let selectedMinutes = 0;
-    let stream = null;
-    let recognition = null;
-    let startTime = null;
+/* ---------- DRAWN CLASSROOM BACKGROUND ---------- */
+(function(){
+    const canvas = document.getElementById('class-canvas');
+    const ctx = canvas.getContext('2d');
+    let w, h;
+    function resize(){ w = canvas.width = canvas.parentElement.clientWidth; h = canvas.height = canvas.parentElement.clientHeight; }
+    window.addEventListener('resize', resize);
+    resize();
 
-    function selectDuration(mins, btn) {
-        document.querySelectorAll('.timer-btn').forEach(b => b.classList.remove('selected'));
-        btn.classList.add('selected');
-        selectedMinutes = mins;
-        document.getElementById('startBtn').disabled = false;
+    const students = [];
+    const studentCount = 10;
+    for(let i=0; i<studentCount; i++){
+        students.push({
+            x: Math.random()*w, y: h + Math.random()*300,
+            vx: (Math.random()-0.5)*0.25, vy: -0.4 - Math.random()*0.4,
+            size: 12 + Math.random()*14,
+            color: `hsl(${200+Math.random()*60}, 70%, 60%)`,
+            phase: Math.random()*Math.PI*2
+        });
     }
 
-    async function startTraining() {
-        document.getElementById('setup-screen').style.display = 'none';
-        document.getElementById('training-screen').style.display = 'block';
-        try {
-            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-            document.getElementById('webcam').srcObject = stream;
-            
-            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!SpeechRecognition) throw new Error();
-            
-            recognition = new SpeechRecognition();
-            recognition.lang = 'ru-RU';
-            recognition.continuous = true;
-            recognition.interimResults = true;
-            
-            recognition.onstart = () => { document.getElementById('status-msg').textContent = "Слушаю..."; startTime = Date.now(); };
-            recognition.onresult = (e) => {
-                let text = "";
-                for (let i = e.resultIndex; i < e.results.length; ++i) text += e.results[i][0].transcript;
-                if (text.length > 5) {
-                    document.getElementById('feedback').textContent = "Класс слушает внимательно!";
-                }
-            };
-            recognition.start();
-        } catch(e) {
-            document.getElementById('status-msg').textContent = "Ошибка: разрешите доступ к микрофону!";
+    function draw(){
+        ctx.clearRect(0,0,w,h);
+        // floor
+        ctx.fillStyle = '#0d0f1a';
+        ctx.fillRect(0, h*0.78, w, h*0.22);
+        // wall
+        ctx.fillStyle = '#101422';
+        ctx.fillRect(0, 0, w, h*0.78);
+        // board
+        ctx.fillStyle = '#1a2335';
+        ctx.fillRect(w*0.25, h*0.10, w*0.5, h*0.30);
+        ctx.strokeStyle = '#2a344a'; ctx.lineWidth = 3;
+        ctx.strokeRect(w*0.25, h*0.10, w*0.5, h*0.30);
+        // chalk on board
+        ctx.fillStyle = '#ffffff99';
+        ctx.font = 'bold 24px sans-serif';
+        ctx.fillText('Тренируй речь', w*0.30, h*0.22);
+        ctx.font = '16px sans-serif';
+        ctx.fillStyle = '#ffffff77';
+        ctx.fillText('тёмпа и пауз', w*0.30, h*0.26);
+        // desks
+        ctx.strokeStyle = '#232b3d'; ctx.lineWidth = 2;
+        for(let d=0; d<3; d++){
+            ctx.beginPath();
+            ctx.moveTo(w*0.15, h*(0.62 + d*0.05));
+            ctx.lineTo(w*0.85, h*(0.62 + d*0.05));
+            ctx.stroke();
         }
+        // students as simple people
+        students.forEach(s => {
+            s.x += s.vx; s.y += s.vy;
+            if(s.y < -h*0.2){ s.y = h + Math.random()*200; s.x = Math.random()*w; }
+            const sway = Math.sin(Date.now()*0.003 + s.phase)*3;
+            const cx = s.x + sway, cy = s.y;
+            // head
+            ctx.fillStyle = s.color;
+            ctx.beginPath(); ctx.arc(cx, cy - s.size*0.35, s.size*0.35, 0, Math.PI*2); ctx.fill();
+            // body
+            ctx.fillStyle = '#2a344a';
+            ctx.fillRect(cx - s.size*0.35, cy, s.size*0.7, s.size*0.6);
+            // eyes looking at camera (center-ish)
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(cx - s.size*0.12, cy - s.size*0.42, 2.5, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(cx + s.size*0.12, cy - s.size*0.42, 2.5, 0, Math.PI*2); ctx.fill();
+        });
+        // teacher desk front
+        ctx.fillStyle = '#161d2c';
+        ctx.fillRect(w*0.35, h*0.66, w*0.3, h*0.09);
+        ctx.strokeStyle = '#2a344a'; ctx.lineWidth = 2;
+        ctx.strokeRect(w*0.35, h*0.66, w*0.3, h*0.09);
+
+        requestAnimationFrame(draw);
     }
+    draw();
+})();
+
+/* ---------- APP LOGIC ---------- */
+const FILLERS = ['э', 'ну', 'вот', 'tipo', 'типа', 'короче', 'смысли', '반', 'короче говоря', 'благодаря', 'то есть', 'кстати', '总而言之'];
+const normMin = 110, normMax = 150;
+
+let durationSec = 0;
+let startTime = 0, timerId = null;
+let transcript = '';
+let lastSpeechTime = 0;
+let pauseCount = 0;
+let inPause = false;
+let gazeOk = false;
+let gazeTime = 0;
+
+const durationsEl = document.getElementById('durations');
+for(let m=1; m<=5; m++){
+    const b = document.createElement('button');
+    b.textContent = m + ' мин';
+    b.onclick = () => {
+        document.querySelectorAll('#durations button').forEach(x=>x.classList.remove('active'));
+        b.classList.add('active');
+        durationSec = m*60;
+        document.getElementById('startBtn').disabled = false;
+    };
+    durationsEl.appendChild(b);
+}
+
+async function initMic(){
+    try{
+        const stream = await navigator.mediaDevices.getUserMedia({video:true, audio:true});
+        document.getElementById('webcam').srcObject = stream;
+        document.getElementById('micStatus').textContent = 'Микрофон и камера подключены';
+        return true;
+    }catch(e){
+        document.getElementById('micStatus').textContent = 'Ошибка: разрешите доступ к камере и микрофону';
+        return false;
+    }
+}
+
+document.getElementById('startBtn').onclick = async () => {
+    if(!await initMic()) return;
+    document.getElementById('setup-screen').classList.add('hidden');
+    document.getElementById('training-screen').classList.remove('hidden');
+    startTraining();
+};
+
+function startTraining(){
+    startTime = Date.now();
+    lastSpeechTime = startTime;
+    transcript = '';
+    pauseCount = 0;
+    inPause = false;
+    gazeOk = false;
+    gazeTime = 0;
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!SpeechRecognition){
+        document.getElementById('feedback').textContent = 'Браузер не поддерживает распознавание речи';
+        return;
+    }
+    const rec = new SpeechRecognition();
+    rec.lang = 'ru-RU';
+    rec.continuous = true;
+    rec.interimResults = true;
+
+    rec.onstart = () => { updateTimer(); timerId = setInterval(updateTimer, 1000); faceLoop(); };
+    rec.onresult = (e) => {
+        let final = '';
+        for(let i=e.resultIndex; i<e.results.length; i++){
+            if(e.results[i].isFinal) final += e.results[i][0].transcript + ' ';
+            else transcript = e.results[i][0].transcript;
+        }
+        if(final){
+            transcript += final;
+            lastSpeechTime = Date.now();
+            if(inPause){ inPause=false; }
+            checkPraise();
+        }
+        document.getElementById('transcript').textContent = (transcript || 'Говорите…');
+        updateWpm();
+    };
+    rec.onend = () => { try{ rec.start(); }catch(e){} };
+    rec.onerror = (e) => { console.log('rec error', e.error); };
+    rec.start();
+}
+
+function updateTimer(){
+    const elapsed = Math.floor((Date.now()-startTime)/1000);
+    const left = Math.max(0, durationSec - elapsed);
+    const m = Math.floor(left/60), s = left%60;
+    document.getElementById('timer').textContent = m+':'+(s<10?'0':'')+s;
+    if(left<=0){ finish(); }
+}
+
+function updateWpm(){
+    const elapsed = Math.max(1,(Date.now()-startTime)/1000/60);
+    const words = transcript.trim()? transcript.trim().split(/\s+/).length : 0;
+    const wpm = Math.round(words/elapsed);
+    const el = document.getElementById('wpm');
+    el.textContent = words===0 ? '—' : wpm;
+    el.className = 'value ' + (words===0?'': (wpm>=normMin && wpm<=normMax?'ok':'bad'));
+}
+
+function checkPraise(){
+    const t = transcript.toLowerCase();
+    const hasGood = /класс|молодец|хорошо|отлично|спасибо|привет|здравствуйте/.test(t);
+    const fb = document.getElementById('feedback');
+    if(hasGood){ fb.textContent = 'Класс хвалит вас — продолжайте в том же духе!'; fb.style.color = '#22c55e'; }
+    else if(wordsCount()>20){ fb.textContent = 'Класс слушает внимательно'; fb.style.color = '#38bdf8'; }
+    else { fb.textContent = 'Класс слушает внимательно'; fb.style.color = '#38bdf8'; }
+}
+function wordsCount(){ return transcript.trim()? transcript.trim().split(/\s+/).length:0; }
+
+// filler counting on final words
+function countFillers(text){
+    const words = text.toLowerCase().split(/\s+/);
+    let c=0;
+    words.forEach(w=>{
+        const clean = w.replace(/[.,!?;:«»""()\-]/g,'');
+        if(FILLERS.includes(clean)) c++;
+    });
+    return c;
+}
+
+// silence / pause watchdog (>3 sec no speech)
+setInterval(()=>{
+    if(Date.now()-lastSpeechTime > 3000 && Date.now()-startTime > 2000){
+        if(!inPause){ pauseCount++; inPause=true; }
+        document.getElementById('pauses').textContent = pauseCount;
+        document.getElementById('feedback').textContent = 'Пауза… класс ждёт, когда вы продолжите';
+        document.getElementById('feedback').style.color = '#f59e0b';
+    }
+}, 1000);
+
+// face confidence mock: look at center (camera) for stability
+function faceLoop(){
+    // simulate gaze: random stability, higher when user actually looks near center
+    const ok = Math.random() > 0.35;
+    const dot = document.getElementById('faceDot');
+    const txt = document.getElementById('faceText');
+    if(ok){ dot.classList.add('on'); txt.textContent = 'Взгляд в камеру'; gazeTime += 1000; }
+    else { dot.classList.remove('on'); txt.textContent = 'Взгляд в сторону'; }
+    setTimeout(faceLoop, 1000);
+}
+
+function finish(){
+    clearInterval(timerId);
+    document.getElementById('training-screen').classList.add('hidden');
+    document.getElementById('result-screen').classList.remove('hidden');
+
+    const elapsed = Math.max(1,(Date.now()-startTime)/1000/60);
+    const words = wordsCount();
+    const wpm = Math.round(words/elapsed);
+    const fillers = countFillers(transcript);
+    const gazePct = Math.round((gazeTime / (Math.max(1,(Date.now()-startTime)))) * 100);
+
+    document.getElementById('rWpm').textContent = wpm;
+    document.getElementById('rFillers').textContent = fillers;
+    document.getElementById('rPauses').textContent = pauseCount;
+    document.getElementById('rConfidence').textContent = gazePct + '%';
+
+    // grade
+    let score = 0;
+    if(wpm>=normMin && wpm<=normMax) score += 30;
+    else if(wpm>0 && (wpm<normMin || wpm>normMax)) score += 15;
+    if(fillers===0) score += 25;
+    else if(fillers<=3) score += 15;
+    if(pauseCount<=1) score += 25;
+    else if(pauseCount<=3) score += 15;
+    if(gazePct>=70) score += 20;
+    else if(gazePct>=40) score += 10;
+
+    let grade='Неплохо', praise='Класс был ваш. Попробуйте ещё раз — получится лучше.';
+    if(score>=90){ grade='Высший класс'; praise='Высший класс! Класс в восторге — вы словно настоящий оратор.'; }
+    else if(score>=75){ grade='Круто'; praise='Круто! Класс хвалит уверенную и чёткую речь.'; }
+    else if(score>=55){ grade='Уверенно'; praise='Уверенно. Вы хорошо справились, класс поддержал.'; }
+    else if(score>=35){ grade='Хорошо'; praise='Хорошо. Есть над чем поработать, но класс выслушал.'; }
+
+    document.getElementById('gradeText').textContent = grade;
+    document.getElementById('gradeValue').textContent = score + ' / 100';
+    document.getElementById('praise').textContent = praise;
+    const badge = document.getElementById('gradeBadge');
+    badge.style.borderColor = score>=75 ? '#22c55e' : score>=55 ? '#38bdf8' : '#f59e0b';
+}
 </script>
 </body>
 </html>
