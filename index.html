@@ -105,6 +105,18 @@
         select,#reading,.header,.results{background:#131725ef;color:var(--text);padding:14px;border-radius:12px;max-width:100%}select{font-size:16px;border:1px solid var(--border)}
         .reading-row{display:flex;gap:12px;justify-content:center}.video-wrap{margin:0}#reading{white-space:pre-wrap;overflow:auto;max-height:42dvh;font:18px/1.5 Georgia,serif}.transcript{max-height:4em;overflow:auto}.grade-badge{flex-wrap:wrap;justify-content:center;font-size:30px}
         @media(max-width:640px){.screen{gap:12px}.screen h1{font-size:25px}.durations,.metrics-row{gap:4px}.durations button{font-size:13px;min-height:44px}.metrics-row,.top-row{flex-direction:row}.metric{padding:6px;min-width:0}.metric .label{font-size:10px;overflow-wrap:anywhere}.reading-row{flex-direction:column}.video-wrap{height:18dvh}#reading{max-height:32dvh;font-size:16px}.stage{gap:6px}}
+        :root{--bg:#000;--panel:#1d1d1f;--panel2:#272729;--text:#f5f5f7;--muted:#d2d2d7;--border:#424245;--accent:#0071e3;--accent2:#2997ff;--white:#fff;--ui:'SF Pro Text','Helvetica Neue',Arial,sans-serif;--pad:16px;--radius:16px;--field:10px;--shadow:none}
+        body,button,select{font-family:var(--ui)}
+        #setup-screen{inset:0;background:var(--bg);padding:var(--pad);gap:14px;color-scheme:dark}
+        #setup-screen>*{width:min(100%,600px);margin:0}
+        #setup-screen h1{text-align:center;font-size:24px;font-weight:600;letter-spacing:-.2px}
+        #setup-screen p{text-align:center;font-size:14px;margin-top:-10px}
+        .card{background:var(--panel);border-radius:var(--radius);padding:var(--pad);font-size:14px;color:var(--muted);line-height:1.5}
+        .card select{display:block;width:100%;margin-top:6px;background:var(--bg);border-radius:var(--field);padding:12px}
+        .card small{display:block;margin-top:8px;font-size:13px}
+        .card ul{padding-left:var(--pad);color:var(--text);margin-top:6px}
+        #startBtn{box-shadow:var(--shadow);font-size:17px;font-weight:600;color:var(--white)}
+        #reading,.results{background:var(--panel);font-family:var(--ui)}
     </style>
 </head>
 <body>
@@ -113,14 +125,23 @@
     <canvas id="class-canvas"></canvas>
 
     <div class="screen" id="setup-screen">
-        <div class="header">
-            <h1>Тренажёр речи при публике</h1>
-            <p>Выберите длительность выступления. Вы будете говорить перед нарисованным классом, а после раунда получите оценку.</p>
+        <h1>Тренажёр речи при публике</h1>
+        <p>Учись выступать уверенно, как у доски</p>
+        <label class="card">Продолжительность выступления
+            <select id="durations">
+                <option value="60">1 минута</option><option value="120" selected>2 минуты</option>
+                <option value="180">3 минуты</option><option value="240">4 минуты</option><option value="300">5 минут</option>
+            </select>
+        </label>
+        <label class="card">Стихотворение для чтения
+            <select id="choice"><option value="">Без стиха (своё выступление)</option></select>
+            <small>Выбранный стих появится рядом с камерой. Можешь читать по памяти или подсматривать.</small>
+        </label>
+        <div class="card">Правила
+            <ul><li>Говори ясно — тренажёр считает слова и темп.</li><li>Он отмечает слова-паразиты («ну», «короче») и паузы дольше 2,5 секунды.</li><li>Смотри в камеру, как на аудиторию.</li></ul>
+            <small id="micStatus" role="status">После нажатия «Начать выступление» разреши доступ к микрофону и камере.</small>
         </div>
-        <select id="choice" aria-label="Текст выступления"><option value="">Свободная речь</option></select>
-        <div class="durations" id="durations"></div>
-        <button class="start-btn" id="startBtn" disabled>Начать выступление</button>
-        <div class="mic-status" id="micStatus">Микрофон: не подключён</div>
+        <button class="start-btn" id="startBtn">Начать выступление</button>
     </div>
 
     <div class="screen hidden" id="training-screen">
@@ -286,17 +307,8 @@ let gazeOk = false;
 let gazeTime = 0;
 
 const durationsEl = document.getElementById('durations');
-for(let m=1; m<=5; m++){
-    const b = document.createElement('button');
-    b.textContent = m + ' мин';
-    b.onclick = () => {
-        document.querySelectorAll('#durations button').forEach(x=>x.classList.remove('active'));
-        b.classList.add('active');
-        durationSec = m*60;
-        document.getElementById('startBtn').disabled = false;
-    };
-    durationsEl.appendChild(b);
-}
+durationSec = Number(durationsEl.value);
+durationsEl.onchange = () => { durationSec = Number(durationsEl.value); };
 
 async function initMic(){
     try{
