@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Тренажер речи при публике: автоматическая оценка темпа, слов-паразитов и зрительного контакта перед классом">
+    <meta name="description" content="Тренажер речи при публике: автоматическая оценка темпа, слов-паразитов и пауз перед классом">
     <meta name="keywords" content="тренажер речи при публике, публичные выступления, школа, речь, ораторское искусство">
     <title>Тренажер речи при публике — речь перед классом</title>
     <style>
@@ -101,6 +101,10 @@
             .top-row { flex-direction: column; gap: 10px; align-items: stretch; }
             .timer-box { align-items: center; }
         }
+        #app{height:100dvh}.screen,.stage{overflow:auto;justify-content:safe center}.screen.hidden{visibility:hidden}.screen>*{flex-shrink:0}.stage{padding:4px;justify-content:flex-start}.hint{display:none}
+        select,#reading,.header,.results{background:#131725ef;color:var(--text);padding:14px;border-radius:12px;max-width:100%}select{font-size:16px;border:1px solid var(--border)}
+        .reading-row{display:flex;gap:12px;justify-content:center}.video-wrap{margin:0}#reading{white-space:pre-wrap;overflow:auto;max-height:42dvh;font:18px/1.5 Georgia,serif}.transcript{max-height:4em;overflow:auto}.grade-badge{flex-wrap:wrap;justify-content:center;font-size:30px}
+        @media(max-width:640px){.screen{gap:12px}.screen h1{font-size:25px}.durations,.metrics-row{gap:4px}.durations button{font-size:13px;min-height:44px}.metrics-row,.top-row{flex-direction:row}.metric{padding:6px;min-width:0}.metric .label{font-size:10px;overflow-wrap:anywhere}.reading-row{flex-direction:column}.video-wrap{height:18dvh}#reading{max-height:32dvh;font-size:16px}.stage{gap:6px}}
     </style>
 </head>
 <body>
@@ -113,6 +117,7 @@
             <h1>Тренажёр речи при публике</h1>
             <p>Выберите длительность выступления. Вы будете говорить перед нарисованным классом, а после раунда получите оценку.</p>
         </div>
+        <select id="choice" aria-label="Текст выступления"><option value="">Свободная речь</option></select>
         <div class="durations" id="durations"></div>
         <button class="start-btn" id="startBtn" disabled>Начать выступление</button>
         <div class="mic-status" id="micStatus">Микрофон: не подключён</div>
@@ -133,10 +138,10 @@
             <div class="metrics-row">
                 <div class="metric"><div class="label">Темп (слов/мин)</div><div class="value" id="wpm">—</div></div>
                 <div class="metric"><div class="label">Слова-паразиты</div><div class="value" id="fillers">—</div></div>
-                <div class="metric"><div class="label">Паузы &gt;3 сек</div><div class="value" id="pauses">—</div></div>
+                <div class="metric"><div class="label">Паузы &gt;2,5 с</div><div class="value" id="pauses">—</div></div>
             </div>
             <div class="live-zone">
-                <div class="video-wrap"><video id="webcam" autoplay playsinline muted></video></div>
+                <div class="reading-row"><div id="reading" hidden></div><div class="video-wrap"><video id="webcam" autoplay playsinline muted></video></div></div>
                 <div class="transcript" id="transcript">Говорите…</div>
                 <div class="feedback" id="feedback">Класс слушает внимательно</div>
             </div>
@@ -155,15 +160,41 @@
             <div class="stats-list">
                 <div class="stat"><div class="n" id="rWpm">—</div><div class="l">Темп слов в минуту</div></div>
                 <div class="stat"><div class="n" id="rFillers">—</div><div class="l">Слов-паразитов</div></div>
-                <div class="stat"><div class="n" id="rPauses">—</div><div class="l">Пауз &gt;3 сек</div></div>
-                <div class="stat"><div class="n" id="rConfidence">—</div><div class="l">Уверенность (взгляд)</div></div>
+                <div class="stat"><div class="n" id="rPauses">—</div><div class="l">Пауз &gt;2,5 с</div></div>
+                <div class="stat"><div class="n" id="rConfidence">—</div><div class="l">Всего слов</div></div>
             </div>
             <button class="restart-btn" onclick="location.reload()">Ещё раз</button>
         </div>
     </div>
 </div>
 
+<script src="./poems/poems.js"></script>
 <script>
+const choice=document.getElementById('choice'), reading=document.getElementById('reading');
+poems.forEach((p,i)=>choice.add(new Option(p.split('\n')[0],i)));
+let audio, recognition, running=false;
+function ending(good){
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    for(let i=0;i<(good?70:8);i++){
+        const delay=good?Math.random()*2400:i*300;
+        if(!reduced && (!good || i%5===0)){
+            const el=document.createElement('span');
+            el.textContent=good?'👏':'🍅';
+            el.style.cssText=`position:fixed;pointer-events:none;left:${5+Math.random()*80}%;top:${10+Math.random()*65}%;font-size:44px;opacity:0`;
+            document.body.append(el);
+            el.animate([{opacity:0,transform:'translateY(45vh) scale(.2)'},{opacity:1,transform:'scale(1.6)',offset:.65},{opacity:0,transform:good?'translateY(-10vh)':'scale(2.4,.7)'}],{duration:800,delay}).onfinish=()=>el.remove();
+        }
+        if(!audio) continue;
+        const buffer=audio.createBuffer(1,Math.floor(audio.sampleRate*(good?.09:.26)),audio.sampleRate);
+        const data=buffer.getChannelData(0);
+        for(let j=0;j<data.length;j++) data[j]=(Math.random()*2-1)*(1-j/data.length)**3*(good?.24:.8);
+        const src=audio.createBufferSource(),filter=audio.createBiquadFilter();src.buffer=buffer;
+        const t=audio.currentTime+delay/1000+(good?0:.52);
+        filter.type=good?'bandpass':'lowpass';filter.frequency.setValueAtTime(good?1200+Math.random()*2200:1800,t);
+        if(!good)filter.frequency.exponentialRampToValueAtTime(120,t+.18);
+        src.connect(filter).connect(audio.destination);src.start(t);
+    }
+}
 /* ---------- DRAWN CLASSROOM BACKGROUND ---------- */
 (function(){
     const canvas = document.getElementById('class-canvas');
@@ -280,7 +311,11 @@ async function initMic(){
 }
 
 document.getElementById('startBtn').onclick = async () => {
-    if(!await initMic()) return;
+    if(!(window.SpeechRecognition||window.webkitSpeechRecognition)){document.getElementById('micStatus').textContent='Для распознавания речи откройте сайт в Chrome';return;}
+    const btn=document.getElementById('startBtn');if(btn.dataset.busy)return;btn.dataset.busy='1';
+    if(window.AudioContext){audio??=new AudioContext();audio.resume();}
+    const ok=await initMic();delete btn.dataset.busy;if(!ok)return;
+    reading.hidden=choice.value==='';reading.textContent=poems[choice.value]||'';
     document.getElementById('setup-screen').classList.add('hidden');
     document.getElementById('training-screen').classList.remove('hidden');
     startTraining();
@@ -300,30 +335,37 @@ function startTraining(){
         document.getElementById('feedback').textContent = 'Браузер не поддерживает распознавание речи';
         return;
     }
-    const rec = new SpeechRecognition();
+    const rec = recognition = new SpeechRecognition();
+    running=true;
     rec.lang = 'ru-RU';
     rec.continuous = true;
     rec.interimResults = true;
 
-    rec.onstart = () => { updateTimer(); timerId = setInterval(updateTimer, 1000); faceLoop(); };
+    let saved='', session='';
+    document.getElementById('faceText').textContent='Камера включена';
+    document.getElementById('faceDot').classList.add('on');
+    updateTimer();timerId=setInterval(updateTimer,250);
     rec.onresult = (e) => {
-        let final = '';
-        for(let i=e.resultIndex; i<e.results.length; i++){
-            if(e.results[i].isFinal) final += e.results[i][0].transcript + ' ';
-            else transcript = e.results[i][0].transcript;
-        }
-        if(final){
-            transcript += final;
-            lastSpeechTime = Date.now();
-            if(inPause){ inPause=false; }
-            checkPraise();
-        }
+        if(!running)return;
+        session=Array.from(e.results,r=>r[0].transcript).join(' ');
+        transcript=(saved+' '+session).trim();
+        lastSpeechTime=Date.now();inPause=false;checkPraise();
+        document.getElementById('fillers').textContent=countFillers(transcript);
         document.getElementById('transcript').textContent = (transcript || 'Говорите…');
         updateWpm();
     };
-    rec.onend = () => { try{ rec.start(); }catch(e){} };
-    rec.onerror = (e) => { console.log('rec error', e.error); };
-    rec.start();
+    function fail(){
+        if(!running)return;
+        running=false;clearInterval(timerId);rec.onend=null;
+        document.getElementById('webcam').srcObject.getTracks().forEach(t=>t.stop());
+        document.getElementById('training-screen').classList.add('hidden');
+        document.getElementById('setup-screen').classList.remove('hidden');
+        document.getElementById('micStatus').textContent='Речь не распознана. Проверьте интернет и доступ к микрофону в Chrome.';
+    }
+    function listen(){if(running)try{rec.start();}catch(e){fail();}}
+    rec.onend=()=>{saved=transcript;session='';setTimeout(listen,300);};
+    rec.onerror=e=>{if(e.error!=='no-speech')fail();};
+    listen();
 }
 
 function updateTimer(){
@@ -335,7 +377,7 @@ function updateTimer(){
 }
 
 function updateWpm(){
-    const elapsed = Math.max(1,(Date.now()-startTime)/1000/60);
+    const elapsed = Math.max(1/60,(Date.now()-startTime)/1000/60);
     const words = transcript.trim()? transcript.trim().split(/\s+/).length : 0;
     const wpm = Math.round(words/elapsed);
     const el = document.getElementById('wpm');
@@ -366,31 +408,22 @@ function countFillers(text){
 
 // silence / pause watchdog (>3 sec no speech)
 setInterval(()=>{
-    if(Date.now()-lastSpeechTime > 3000 && Date.now()-startTime > 2000){
+    if(running && Date.now()-lastSpeechTime > 2500){
         if(!inPause){ pauseCount++; inPause=true; }
         document.getElementById('pauses').textContent = pauseCount;
         document.getElementById('feedback').textContent = 'Пауза… класс ждёт, когда вы продолжите';
         document.getElementById('feedback').style.color = '#f59e0b';
     }
-}, 1000);
-
-// face confidence mock: look at center (camera) for stability
-function faceLoop(){
-    // simulate gaze: random stability, higher when user actually looks near center
-    const ok = Math.random() > 0.35;
-    const dot = document.getElementById('faceDot');
-    const txt = document.getElementById('faceText');
-    if(ok){ dot.classList.add('on'); txt.textContent = 'Взгляд в камеру'; gazeTime += 1000; }
-    else { dot.classList.remove('on'); txt.textContent = 'Взгляд в сторону'; }
-    setTimeout(faceLoop, 1000);
-}
+}, 100);
 
 function finish(){
+    running=false;recognition.onend=null;recognition.abort();
+    document.getElementById('webcam').srcObject.getTracks().forEach(t=>t.stop());
     clearInterval(timerId);
     document.getElementById('training-screen').classList.add('hidden');
     document.getElementById('result-screen').classList.remove('hidden');
 
-    const elapsed = Math.max(1,(Date.now()-startTime)/1000/60);
+    const elapsed = Math.max(1/60,(Date.now()-startTime)/1000/60);
     const words = wordsCount();
     const wpm = Math.round(words/elapsed);
     const fillers = countFillers(transcript);
@@ -399,7 +432,7 @@ function finish(){
     document.getElementById('rWpm').textContent = wpm;
     document.getElementById('rFillers').textContent = fillers;
     document.getElementById('rPauses').textContent = pauseCount;
-    document.getElementById('rConfidence').textContent = gazePct + '%';
+    document.getElementById('rConfidence').textContent = words;
 
     // grade
     let score = 0;
@@ -409,8 +442,8 @@ function finish(){
     else if(fillers<=3) score += 15;
     if(pauseCount<=1) score += 25;
     else if(pauseCount<=3) score += 15;
-    if(gazePct>=70) score += 20;
-    else if(gazePct>=40) score += 10;
+    score=Math.round(score*1.25*Math.min(1,words/(30*elapsed)));
+    ending(score>=55);
 
     let grade='Неплохо', praise='Класс был ваш. Попробуйте ещё раз — получится лучше.';
     if(score>=90){ grade='Высший класс'; praise='Высший класс! Класс в восторге — вы словно настоящий оратор.'; }
@@ -418,6 +451,7 @@ function finish(){
     else if(score>=55){ grade='Уверенно'; praise='Уверенно. Вы хорошо справились, класс поддержал.'; }
     else if(score>=35){ grade='Хорошо'; praise='Хорошо. Есть над чем поработать, но класс выслушал.'; }
 
+    if(score<55){grade='Ещё попытка';praise=words?'Класс бросает помидоры! Попробуйте говорить ровнее и без долгих пауз.':'Слов не распознано. Проверьте микрофон и попробуйте ещё раз.';}
     document.getElementById('gradeText').textContent = grade;
     document.getElementById('gradeValue').textContent = score + ' / 100';
     document.getElementById('praise').textContent = praise;
